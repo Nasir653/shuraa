@@ -1,0 +1,288 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String     @id @default(uuid())
+  email            String?    @unique
+  roleId           String?
+  phoneCountryCode String?
+  phone            String?    @unique
+  emiratesId       String?    @unique
+  password         String?
+  firstName        String?
+  lastName         String?
+  status           UserStatus @default(ACTIVE)
+  isEmailVerified  Boolean    @default(false)
+  mfaEnabled       Boolean    @default(false)
+  isGuest          Boolean    @default(false)
+  zuid             String?    @unique
+  mfaSecret        String?
+  source           String?
+  sessions         Session[]
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  deletedAt        DateTime?
+  role        Role?   @relation("UserRole", fields: [roleId], references: [id], onDelete: SetNull)
+  createdBy   User?   @relation("UserCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById String?
+  updatedBy   User?   @relation("UserUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedById String?
+
+  createdUsers User[] @relation("UserCreatedBy")
+  updatedUsers User[] @relation("UserUpdatedBy")
+  createdRoles Role[] @relation("RoleCreatedBy")
+  updatedRoles Role[] @relation("RoleUpdatedBy")
+  otps         Otp[]
+
+  createdPermissions Permission[] @relation("PermissionCreatedBy")
+  updatedPermissions Permission[] @relation("PermissionUpdatedBy")
+
+  userDetails        UserDetails?  @relation("UserDetailsToUser")
+  createdUserDetails UserDetails[] @relation("UserDetailsCreatedBy")
+  updatedUserDetails UserDetails[] @relation("UserDetailsUpdatedBy")
+
+  createdPackages          Package[]         @relation("PackageCreatedBy")
+  updatedPackages          Package[]         @relation("PackageUpdatedBy")
+  createdServices          Service[]         @relation("ServiceCreatedBy")
+  updatedServices          Service[]         @relation("ServiceUpdatedBy")
+  createdServiceCategories ServiceCategory[] @relation("ServiceCategoryCreatedBy")
+  updatedServiceCategories ServiceCategory[] @relation("ServiceCategoryUpdatedBy")
+
+  @@index([email])
+  @@index([phone])
+  @@index([emiratesId])
+  @@index([roleId])
+  @@index([status])
+  @@index([createdById])
+  @@index([updatedById])
+  @@map("users")
+}
+
+model UserDetails {
+  id           String    @id @default(uuid())
+  userId       String    @unique
+  address      String?   @db.Text
+  country      String?
+  city         String?
+  state        String?
+  pinCode      String?
+  notes        String?   @db.Text
+  extraDetails Json?
+  createdBy    String?
+  updatedBy    String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  user    User  @relation("UserDetailsToUser", fields: [userId], references: [id], onDelete: Cascade)
+  creator User? @relation("UserDetailsCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  updater User? @relation("UserDetailsUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([createdBy])
+  @@index([updatedBy])
+  @@map("user_details")
+}
+
+model Role {
+  id          String    @id @default(uuid())
+  name        String    @unique
+  description String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdBy   User?     @relation("RoleCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById String?
+  updatedBy   User?     @relation("RoleUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedById String?
+
+  users           User[]           @relation("UserRole")
+  rolePermissions RolePermission[]
+
+  @@index([name])
+  @@index([createdById])
+  @@index([updatedById])
+  @@map("roles")
+}
+
+model Otp {
+  id        String   @id @default(uuid())
+  userId    String?
+  email     String
+  otp       String
+  purpose   String // "SIGNUP", "LOGIN", "RESET_PASSWORD", "VERIFY_EMAIL"
+  isUsed    Boolean  @default(false)
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("otps")
+}
+
+model Session {
+  id             String        @id @default(uuid())
+  userId         String
+  refreshToken   String        @unique @db.VarChar(500)
+  accessToken    String?       @db.Text
+  status         SessionStatus @default(ACTIVE)
+  deviceId       String?
+  deviceName     String?
+  deviceType     String?
+  browser        String?
+  os             String?
+  ipAddress      String?
+  location       String?
+  lastActivityAt DateTime      @default(now())
+  expiresAt      DateTime
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([refreshToken])
+  @@index([status])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Permission {
+  id              String           @id @default(uuid())
+  name            String           @unique
+  description     String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  deletedAt       DateTime?
+  createdBy       User?            @relation("PermissionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById     String?
+  updatedBy       User?            @relation("PermissionUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedById     String?
+  rolePermissions RolePermission[]
+
+  @@index([name])
+  @@index([createdById])
+  @@index([updatedById])
+  @@map("permissions")
+}
+
+model RolePermission {
+  id           String     @id @default(uuid())
+  roleId       String
+  permissionId String
+  createdAt    DateTime   @default(now())
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@index([roleId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+model Package {
+  id             String    @id @default(uuid())
+  name           String    @unique
+  price          Decimal   @db.Decimal(10, 2)
+  period         String    @default("year")
+  description    String?   @db.Text
+  features       Json
+  buttonText     String    @default("Get Started Today!")
+  showOnHomepage Boolean   @default(true)
+  mostPopular    Boolean   @default(false)
+  badge          String?
+  isActive       Boolean   @default(true)
+  subHeading      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+  createdBy      User?     @relation("PackageCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById    String?
+  updatedBy      User?     @relation("PackageUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedById    String?
+
+  @@index([showOnHomepage])
+  @@index([isActive])
+  @@index([createdById])
+  @@index([updatedById])
+  @@map("packages")
+}
+
+model ServiceCategory {
+  id           String    @id @default(uuid())
+  name         String    @unique
+  description  String?   @db.Text
+  icon         String?
+  slug         String    @unique
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+  createdBy    User?     @relation("ServiceCategoryCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById  String?
+  updatedBy    User?     @relation("ServiceCategoryUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedById  String?
+
+  // Relations
+  services Service[]
+
+  @@index([isActive])
+  @@index([slug])
+  @@index([createdById])
+  @@index([updatedById])
+  @@map("service_categories")
+}
+
+model Service {
+  id          String    @id @default(uuid())
+  icon        String
+  title       String    @unique
+  subtitle    String
+  description String    @db.Text
+  href        String?
+  isActive    Boolean   @default(true)
+  price       Decimal   @default(0) @db.Decimal(10, 2)
+  categoryId  String? 
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdBy   User?     @relation("ServiceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById String?
+  updatedBy   User?     @relation("ServiceUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedById String?
+
+  category ServiceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([isActive])
+  @@index([categoryId])
+  @@index([createdById])
+  @@index([updatedById])
+  @@map("services")
+}
+
+// --------------- ENUMS ---------------
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  PENDING
+  LOCKED
+  DELETED
+}
+
+enum SessionStatus {
+  ACTIVE
+  EXPIRED
+  REVOKED
+}

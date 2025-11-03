@@ -1,0 +1,6 @@
+export enum OtpPurpose {
+  SIGNUP = 'SIGNUP',
+  LOGIN = 'LOGIN',
+  RESET_PASSWORD = 'RESET_PASSWORD',
+  VERIFY_EMAIL = 'VERIFY_EMAIL',
+}
